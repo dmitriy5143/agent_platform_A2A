@@ -1,0 +1,11 @@
+.pytest_cache/
+__pycache__/
+*.pyc
+.coverage
+.venv/
+dist/
+build/
+.env
+.env.openrouter
+tests.ipynb
+tests/

@@ -1,0 +1,32 @@
+routes:
+  gpt-4o-mini: openai-real
+  claude-3-haiku-20240307: anthropic-real
+
+replica_groups:
+  openai-real:
+    strategy: round_robin
+  anthropic-real:
+    strategy: round_robin
+
+providers:
+  - name: openai-real
+    type: openai
+    base_url: https://api.openai.com/v1
+    api_key_env: OPENAI_API_KEY
+    models:
+      - gpt-4o-mini
+    replica_group: openai-real
+    weight: 1
+    timeout: 60
+    enabled: true
+  - name: anthropic-real
+    type: anthropic
+    base_url: https://api.anthropic.com/v1
+    api_key_env: ANTHROPIC_API_KEY
+    models:
+      - claude-3-haiku-20240307
+    replica_group: anthropic-real
+    weight: 1
+    timeout: 60
+    enabled: true
+

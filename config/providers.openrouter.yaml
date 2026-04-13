@@ -1,0 +1,21 @@
+routes:
+  ${OPENROUTER_MODEL:-openai/gpt-4o-mini}: openrouter-group
+
+replica_groups:
+  openrouter-group:
+    strategy: round_robin
+
+providers:
+  - name: openrouter
+    type: openai
+    base_url: ${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}
+    api_key_env: OPENROUTER_API_KEY
+    headers:
+      HTTP-Referer: ${OPENROUTER_HTTP_REFERER:-https://localhost/agent-platform}
+      X-OpenRouter-Title: ${OPENROUTER_APP_TITLE:-agent-platform}
+    models:
+      - ${OPENROUTER_MODEL:-openai/gpt-4o-mini}
+    replica_group: openrouter-group
+    weight: 1
+    timeout: 60
+    enabled: true

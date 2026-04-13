@@ -1,0 +1,53 @@
+[build-system]
+requires = ["hatchling>=1.27.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "agent-platform"
+version = "0.1.0"
+description = "Level 1 agent platform with LLM routing, streaming proxying, and telemetry."
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [
+  { name = "Codex" }
+]
+dependencies = [
+  "fastapi>=0.115.0,<1.0.0",
+  "httpx>=0.28.0,<0.29.0",
+  "opentelemetry-api>=1.39.0,<2.0.0",
+  "opentelemetry-sdk>=1.39.0,<2.0.0",
+  "prometheus-client>=0.21.0,<1.0.0",
+  "psutil>=7.2.0,<8.0.0",
+  "pydantic>=2.10.0,<3.0.0",
+  "pydantic-settings>=2.6.0,<3.0.0",
+  "PyYAML>=6.0.2,<7.0.0",
+  "uvicorn>=0.34.0,<0.35.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "anyio>=4.8.0,<5.0.0",
+  "pytest>=9.0.0,<10.0.0",
+  "pytest-asyncio>=1.3.0,<2.0.0",
+]
+
+[project.scripts]
+agent-platform-gateway = "agent_platform.main:main"
+mock-openai-provider = "mock_providers.openai_mock:main"
+mock-anthropic-provider = "mock_providers.anthropic_mock:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/agent_platform", "src/mock_providers"]
+
+[tool.pytest.ini_options]
+addopts = "-ra -m 'not e2e and not real_providers'"
+testpaths = ["tests"]
+markers = [
+  "integration: integration tests for the gateway and mock providers",
+  "e2e: end-to-end tests requiring Docker Compose",
+  "real_providers: optional smoke tests against real upstream APIs",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"

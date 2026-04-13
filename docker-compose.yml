@@ -1,0 +1,132 @@
+services:
+  gateway:
+    build:
+      context: .
+    environment:
+      APP_CONFIG_PATH: /app/config/providers.yaml
+      PORT: "8000"
+    command: ["uvicorn", "agent_platform.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "8000:8000"
+    depends_on:
+      mock-openai-a:
+        condition: service_healthy
+      mock-openai-b:
+        condition: service_healthy
+      mock-anthropic-a:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mock-openai-a:
+    build:
+      context: .
+    environment:
+      PROVIDER_NAME: mock-openai-a
+      PORT: "8001"
+    command: ["uvicorn", "mock_providers.openai_mock:create_app", "--factory", "--host", "0.0.0.0", "--port", "8001"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mock-openai-b:
+    build:
+      context: .
+    environment:
+      PROVIDER_NAME: mock-openai-b
+      PORT: "8001"
+      MOCK_DELAY_MS: "25"
+    command: ["uvicorn", "mock_providers.openai_mock:create_app", "--factory", "--host", "0.0.0.0", "--port", "8001"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mock-anthropic-a:
+    build:
+      context: .
+    environment:
+      PROVIDER_NAME: mock-anthropic-a
+      PORT: "8002"
+    command: ["uvicorn", "mock_providers.anthropic_mock:create_app", "--factory", "--host", "0.0.0.0", "--port", "8002"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  prometheus:
+    image: prom/prometheus:v3.3.1
+    volumes:
+      - ./config/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/-/healthy"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  grafana:
+    image: grafana/grafana:11.6.0
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./config/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./config/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./config/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  gateway-real:
+    build:
+      context: .
+    profiles: ["real"]
+    environment:
+      APP_CONFIG_PATH: /app/config/providers.real.yaml
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      PORT: "8000"
+    command: ["uvicorn", "agent_platform.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "8005:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  gateway-openrouter:
+    build:
+      context: .
+    profiles: ["openrouter"]
+    env_file:
+      - .env.openrouter
+    environment:
+      APP_CONFIG_PATH: /app/config/providers.openrouter.yaml
+      PORT: "8000"
+    command: ["uvicorn", "agent_platform.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "8006:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
