@@ -79,6 +79,8 @@ def _validate_config(config: GatewayConfig) -> None:
                 f"Route '{model_name}' points to replica group '{replica_group}' without enabled providers."
             )
 
+    _validate_security(config)
+
 
 def _validate_provider(provider: ProviderConfig, config: GatewayConfig) -> None:
     if provider.replica_group not in config.replica_groups:
@@ -87,5 +89,32 @@ def _validate_provider(provider: ProviderConfig, config: GatewayConfig) -> None:
         )
     if provider.weight < 1:
         raise ConfigurationError(f"Provider '{provider.name}' weight must be >= 1.")
+    if provider.priority < 0:
+        raise ConfigurationError(f"Provider '{provider.name}' priority must be >= 0.")
     if provider.timeout <= 0:
         raise ConfigurationError(f"Provider '{provider.name}' timeout must be > 0.")
+    if provider.cooldown_seconds <= 0:
+        raise ConfigurationError(f"Provider '{provider.name}' cooldown_seconds must be > 0.")
+    if provider.input_cost_per_1k_tokens < 0:
+        raise ConfigurationError(
+            f"Provider '{provider.name}' input_cost_per_1k_tokens must be >= 0."
+        )
+    if provider.output_cost_per_1k_tokens < 0:
+        raise ConfigurationError(
+            f"Provider '{provider.name}' output_cost_per_1k_tokens must be >= 0."
+        )
+
+
+def _validate_security(config: GatewayConfig) -> None:
+    auth = config.security.auth
+    if auth.enabled:
+        if not auth.agent_tokens and not auth.admin_tokens:
+            raise ConfigurationError(
+                "Security auth is enabled but no agent_tokens or admin_tokens are configured."
+            )
+        if not auth.llm_tokens and not auth.admin_tokens:
+            raise ConfigurationError(
+                "Security auth is enabled but no llm_tokens or admin_tokens are configured."
+            )
+    if config.security.guardrails.max_scan_chars <= 0:
+        raise ConfigurationError("Guardrails max_scan_chars must be > 0.")

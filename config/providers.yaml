@@ -1,6 +1,8 @@
 routes:
   gpt-4o-mini: openai-group
   gpt-4o-mini-weighted: weighted-group
+  gpt-4o-mini-latency: latency-group
+  gpt-4o-mini-health-aware: health-aware-group
   claude-3-haiku-20240307: anthropic-group
 
 replica_groups:
@@ -8,8 +10,29 @@ replica_groups:
     strategy: round_robin
   weighted-group:
     strategy: smooth_weighted_round_robin
+  latency-group:
+    strategy: latency_based
+  health-aware-group:
+    strategy: health_aware
   anthropic-group:
     strategy: round_robin
+
+security:
+  auth:
+    enabled: true
+    allow_unauthenticated_paths:
+      - /health/live
+      - /health/ready
+      - /metrics
+    agent_tokens:
+      - ${AGENT_API_TOKEN:-agent-demo-token}
+    llm_tokens:
+      - ${LLM_API_TOKEN:-llm-demo-token}
+    admin_tokens:
+      - ${ADMIN_API_TOKEN:-admin-demo-token}
+  guardrails:
+    enabled: true
+    max_scan_chars: 20000
 
 providers:
   - name: openai-a
@@ -20,6 +43,9 @@ providers:
       - gpt-4o-mini
     replica_group: openai-group
     weight: 1
+    priority: 100
+    input_cost_per_1k_tokens: 0.15
+    output_cost_per_1k_tokens: 0.6
     timeout: 30
     enabled: true
   - name: openai-b
@@ -30,6 +56,9 @@ providers:
       - gpt-4o-mini
     replica_group: openai-group
     weight: 1
+    priority: 90
+    input_cost_per_1k_tokens: 0.15
+    output_cost_per_1k_tokens: 0.6
     timeout: 30
     enabled: true
   - name: weighted-a
@@ -40,6 +69,9 @@ providers:
       - gpt-4o-mini-weighted
     replica_group: weighted-group
     weight: 3
+    priority: 100
+    input_cost_per_1k_tokens: 0.1
+    output_cost_per_1k_tokens: 0.4
     timeout: 30
     enabled: true
   - name: weighted-b
@@ -50,6 +82,62 @@ providers:
       - gpt-4o-mini-weighted
     replica_group: weighted-group
     weight: 1
+    priority: 90
+    input_cost_per_1k_tokens: 0.1
+    output_cost_per_1k_tokens: 0.4
+    timeout: 30
+    enabled: true
+  - name: latency-a
+    type: openai
+    base_url: http://mock-openai-a:8001/v1
+    api_key_env: OPENAI_API_KEY
+    models:
+      - gpt-4o-mini-latency
+    replica_group: latency-group
+    weight: 1
+    priority: 100
+    input_cost_per_1k_tokens: 0.05
+    output_cost_per_1k_tokens: 0.2
+    timeout: 30
+    enabled: true
+  - name: latency-b
+    type: openai
+    base_url: http://mock-openai-b:8001/v1
+    api_key_env: OPENAI_API_KEY
+    models:
+      - gpt-4o-mini-latency
+    replica_group: latency-group
+    weight: 1
+    priority: 100
+    input_cost_per_1k_tokens: 0.05
+    output_cost_per_1k_tokens: 0.2
+    timeout: 30
+    enabled: true
+  - name: health-aware-flaky
+    type: openai
+    base_url: http://mock-openai-failing:8003/v1
+    api_key_env: OPENAI_API_KEY
+    models:
+      - gpt-4o-mini-health-aware
+    replica_group: health-aware-group
+    weight: 1
+    priority: 200
+    input_cost_per_1k_tokens: 0.05
+    output_cost_per_1k_tokens: 0.2
+    cooldown_seconds: 60
+    timeout: 30
+    enabled: true
+  - name: health-aware-healthy
+    type: openai
+    base_url: http://mock-openai-a:8001/v1
+    api_key_env: OPENAI_API_KEY
+    models:
+      - gpt-4o-mini-health-aware
+    replica_group: health-aware-group
+    weight: 1
+    priority: 100
+    input_cost_per_1k_tokens: 0.05
+    output_cost_per_1k_tokens: 0.2
     timeout: 30
     enabled: true
   - name: anthropic-a
@@ -60,6 +148,8 @@ providers:
       - claude-3-haiku-20240307
     replica_group: anthropic-group
     weight: 1
+    priority: 100
+    input_cost_per_1k_tokens: 0.25
+    output_cost_per_1k_tokens: 1.25
     timeout: 30
     enabled: true
-

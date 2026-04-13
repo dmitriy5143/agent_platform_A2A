@@ -2,45 +2,36 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
-
 from agent_platform.balancing import (
+    HealthAwareStrategy,
+    LatencyBasedStrategy,
     LoadBalancingStrategy,
     RoundRobinStrategy,
     SmoothWeightedRoundRobinStrategy,
 )
 from agent_platform.errors import RoutingError
-from agent_platform.models import GatewayConfig, ProviderConfig, ProviderSelection
+from agent_platform.models import GatewayConfig, ProviderSelection
+from agent_platform.registry import ProviderRecord, ProviderRegistry
 
 
 class Router:
     """Resolve a request model to a provider replica."""
 
-    def __init__(self, config: GatewayConfig) -> None:
-        self._config = config
-        self._providers_by_group: dict[str, list[ProviderConfig]] = defaultdict(list)
-        for provider in config.providers:
-            if provider.enabled:
-                self._providers_by_group[provider.replica_group].append(provider)
+    def __init__(self, config_or_registry: GatewayConfig | ProviderRegistry) -> None:
+        if isinstance(config_or_registry, ProviderRegistry):
+            self._registry = config_or_registry
+        else:
+            self._registry = ProviderRegistry(config_or_registry)
 
         self._strategies: dict[str, LoadBalancingStrategy] = {
             "round_robin": RoundRobinStrategy(),
             "smooth_weighted_round_robin": SmoothWeightedRoundRobinStrategy(),
+            "latency_based": LatencyBasedStrategy(),
+            "health_aware": HealthAwareStrategy(),
         }
 
     def resolve_replica_group(self, model: str) -> str:
-        replica_group = self._config.routes.get(model)
-        if replica_group:
-            return replica_group
-
-        matching_groups = {
-            provider.replica_group
-            for provider in self._config.providers
-            if provider.enabled and model in provider.models
-        }
-        if len(matching_groups) == 1:
-            return next(iter(matching_groups))
-        raise RoutingError(f"No route configured for model '{model}'.")
+        return self._registry.resolve_replica_group(model)
 
     async def choose_provider(
         self,
@@ -48,17 +39,27 @@ class Router:
         exclude_provider_names: set[str] | None = None,
     ) -> ProviderSelection:
         replica_group = self.resolve_replica_group(model)
-        exclude = exclude_provider_names or set()
-        providers = [
-            provider
-            for provider in self._providers_by_group.get(replica_group, [])
-            if provider.name not in exclude
-        ]
+        providers = self._registry.list_candidates(
+            replica_group,
+            exclude_provider_names=exclude_provider_names,
+            healthy_only=True,
+        )
         if not providers:
             raise RoutingError(f"No enabled providers available for replica group '{replica_group}'.")
 
-        strategy_name = self._config.replica_groups[replica_group].strategy
+        strategy_name = self._registry.get_strategy(replica_group)
         strategy = self._strategies[strategy_name]
         provider = await strategy.choose(replica_group, providers)
-        return ProviderSelection(provider=provider, replica_group=replica_group, strategy=strategy_name)
+        return self._selection(provider, replica_group, strategy_name)
 
+    def _selection(
+        self,
+        provider: ProviderRecord,
+        replica_group: str,
+        strategy_name: str,
+    ) -> ProviderSelection:
+        return ProviderSelection(
+            provider=provider.provider,
+            replica_group=replica_group,
+            strategy=strategy_name,
+        )

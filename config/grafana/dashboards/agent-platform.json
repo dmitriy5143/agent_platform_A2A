@@ -119,6 +119,76 @@
       ],
       "title": "In-Flight Requests",
       "type": "timeseries"
+    },
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "id": 5,
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum by (le) (rate(gateway_ttft_seconds_bucket[5m])))",
+          "legendFormat": "p50 TTFT",
+          "refId": "A"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(gateway_ttft_seconds_bucket[5m])))",
+          "legendFormat": "p95 TTFT",
+          "refId": "B"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(gateway_tpot_seconds_bucket[5m])))",
+          "legendFormat": "p95 TPOT",
+          "refId": "C"
+        }
+      ],
+      "title": "TTFT and TPOT",
+      "type": "timeseries"
+    },
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "id": 6,
+      "targets": [
+        {
+          "expr": "sum by (provider) (rate(gateway_input_tokens_total[5m]))",
+          "legendFormat": "{{provider}} input",
+          "refId": "A"
+        },
+        {
+          "expr": "sum by (provider) (rate(gateway_output_tokens_total[5m]))",
+          "legendFormat": "{{provider}} output",
+          "refId": "B"
+        },
+        {
+          "expr": "sum by (provider) (rate(gateway_request_cost_usd_total[5m]))",
+          "legendFormat": "{{provider}} cost usd",
+          "refId": "C"
+        }
+      ],
+      "title": "Tokens and Cost",
+      "type": "timeseries"
     }
   ],
   "schemaVersion": 39,
@@ -133,5 +203,5 @@
   },
   "title": "Agent Platform Overview",
   "uid": "agent-platform-overview",
-  "version": 1
+  "version": 2
 }

@@ -1,15 +1,20 @@
-# Agent Platform Level 1
+# Agent Platform Level 3
 
-Level 1 прототип агентной платформы с LLM-провайдерами, модельным роутингом, балансировкой, streaming-проксированием и базовой телеметрией.
+Level 3 прототип агентной платформы с A2A Agent Registry, динамической регистрацией LLM-провайдеров, умной маршрутизацией, guardrails, token-based authorization, streaming-проксированием и расширенной наблюдаемостью.
 
 ## Что внутри
 
 - `FastAPI` gateway с OpenAI-compatible `POST /v1/chat/completions`
+- `A2A Agent Registry` с Agent Cards и API получения карточек
+- runtime-регистрация LLM-провайдеров с `URL`, `priority`, лимитами и ценой токенов
 - адаптеры для `OpenAI` и `Anthropic`
-- балансировка `round_robin` и `smooth_weighted_round_robin`
+- балансировка `round_robin`, `smooth_weighted_round_robin`, `latency_based`, `health_aware`
 - failover до первого байта стрима
-- `Prometheus` метрики и `Grafana` dashboard
+- `Prometheus` метрики, `Grafana` dashboards и `MLflow` tracing
 - OpenTelemetry-correlated request logging with trace/span IDs
+- guardrails против prompt-injection и утечки секретов
+- token-based auth для agent/llm/admin scopes
+- встроенные load-test scenarios для throughput/latency/resilience проверки
 - mock upstream providers для локального запуска и автотестов
 
 ## Быстрый старт
@@ -24,11 +29,13 @@ docker compose up --build
 - metrics: [http://localhost:8000/metrics](http://localhost:8000/metrics)
 - Prometheus: [http://localhost:9090](http://localhost:9090)
 - Grafana: [http://localhost:3000](http://localhost:3000)
+- MLflow: [http://localhost:5001](http://localhost:5001)
 
 Пример обычного запроса:
 
 ```bash
 curl -s http://localhost:8000/v1/chat/completions \
+  -H 'authorization: Bearer agent-demo-token' \
   -H 'content-type: application/json' \
   -d '{
     "model": "gpt-4o-mini",
@@ -40,6 +47,7 @@ curl -s http://localhost:8000/v1/chat/completions \
 
 ```bash
 curl -N http://localhost:8000/v1/chat/completions \
+  -H 'authorization: Bearer agent-demo-token' \
   -H 'content-type: application/json' \
   -d '{
     "model": "gpt-4o-mini",
@@ -51,9 +59,36 @@ curl -N http://localhost:8000/v1/chat/completions \
 ## API
 
 - `POST /v1/chat/completions`
+- `POST /v1/agents`
+- `GET /v1/agents`
+- `GET /v1/agents/{name}`
+- `POST /v1/providers`
+- `GET /v1/providers`
+- `GET /v1/providers/{name}`
 - `GET /health/live`
 - `GET /health/ready`
 - `GET /metrics`
+
+## Security
+
+- `agent` token нужен для `POST /v1/chat/completions` и `/v1/agents*`
+- `llm` token нужен для `/v1/providers*`
+- `admin` token может вызывать оба набора API
+- `health` и `metrics` остаются без авторизации для мониторинга
+
+По умолчанию локальный demo-режим использует:
+
+- `agent-demo-token`
+- `llm-demo-token`
+- `admin-demo-token`
+
+Для переопределения можно экспортировать переменные окружения или подготовить env-файл по шаблону [`.env.security.example`](/Users/dmitrijabovskij/Desktop/agent_platform/.env.security.example).
+
+Guardrails блокируют:
+
+- prompt-injection попытки (`ignore previous instructions`, `reveal system prompt`, `disable guardrails`)
+- запросы на эксфильтрацию `.env`, API keys, токенов и других секретов
+- явные secret-looking payloads (`sk-...`, `AKIA...`, private keys)
 
 Дополнительные заголовки ответа gateway:
 
@@ -67,13 +102,16 @@ curl -N http://localhost:8000/v1/chat/completions \
 ```mermaid
 flowchart LR
     Client["Client / SDK"] --> Gateway["FastAPI Gateway"]
+    Gateway --> AgentRegistry["A2A Agent Registry"]
+    Gateway --> ProviderRegistry["Provider Registry"]
     Gateway --> Router["Router<br/>model -> replica group"]
-    Router --> Balancer["Balancer<br/>RR / SWRR"]
+    Router --> Balancer["Balancer<br/>RR / SWRR / latency / health"]
     Balancer --> OpenAI["OpenAI adapter"]
     Balancer --> Anthropic["Anthropic adapter"]
     OpenAI --> MockOAI["Mock OpenAI replicas"]
     Anthropic --> MockAnth["Mock Anthropic replica"]
     Gateway --> Metrics["Prometheus metrics"]
+    Gateway --> MLflow["MLflow traces"]
     Metrics --> Prom["Prometheus"]
     Prom --> Grafana["Grafana dashboard"]
 ```
@@ -111,8 +149,14 @@ pytest
 Ручная проверка через ноутбук:
 
 - откройте [tests.ipynb](/Users/dmitrijabovskij/Desktop/agent_platform/tests.ipynb)
-- первая ячейка прогоняет локальную детерминированную диагностику gateway, включая health, routing, failover, stream, metrics и JSON-логи с `trace_id`/`span_id`
-- вторая ячейка делает optional smoke через OpenRouter, если заполнен `.env.openrouter`
+- первая ячейка подготавливает окружение notebook
+- вторая ячейка прогоняет локальную детерминированную Stage 3 диагностику: auth, guardrails, registries, smart routing, failover, stream и security metrics
+- третья ячейка проверяет локальное `MLflow` tracing
+- четвёртая ячейка проверяет живой `Compose` observability stack, включая auth/guardrail paths
+- пятая ячейка отдельно валидирует Grafana dashboards и provisioning
+- шестая ячейка запускает live load-test suite и собирает throughput/p50/p95/provider distribution
+- седьмая ячейка проверяет `OpenTelemetry` console exporter
+- восьмая ячейка делает optional smoke через OpenRouter, если заполнен `.env.openrouter`
 
 ## OpenRouter
 
@@ -135,6 +179,7 @@ docker compose --profile openrouter up --build gateway-openrouter
 
 ```bash
 curl -s http://localhost:8006/v1/chat/completions \
+  -H 'authorization: Bearer agent-demo-token' \
   -H 'content-type: application/json' \
   -d '{
     "model": "openai/gpt-4o-mini",
@@ -153,6 +198,10 @@ curl -s http://localhost:8006/v1/chat/completions \
 
 ```bash
 python3 scripts/benchmark_balancing.py --output docs/load_balancing_report.md
+```
+
+```bash
+python3 scripts/load_test_gateway.py --base-url http://127.0.0.1:8000 --output docs/load_testing_report.md
 ```
 
 ## Документация

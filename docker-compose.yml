@@ -4,6 +4,11 @@ services:
       context: .
     environment:
       APP_CONFIG_PATH: /app/config/providers.yaml
+      AGENT_API_TOKEN: ${AGENT_API_TOKEN:-agent-demo-token}
+      LLM_API_TOKEN: ${LLM_API_TOKEN:-llm-demo-token}
+      ADMIN_API_TOKEN: ${ADMIN_API_TOKEN:-admin-demo-token}
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      MLFLOW_EXPERIMENT_NAME: agent-platform
       PORT: "8000"
     command: ["uvicorn", "agent_platform.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
     ports:
@@ -14,6 +19,10 @@ services:
       mock-openai-b:
         condition: service_healthy
       mock-anthropic-a:
+        condition: service_healthy
+      mock-openai-failing:
+        condition: service_healthy
+      mlflow:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live')"]
@@ -61,6 +70,20 @@ services:
       timeout: 3s
       retries: 10
 
+  mock-openai-failing:
+    build:
+      context: .
+    environment:
+      PROVIDER_NAME: mock-openai-failing
+      PORT: "8003"
+      MOCK_STATUS_CODE: "503"
+    command: ["uvicorn", "mock_providers.openai_mock:create_app", "--factory", "--host", "0.0.0.0", "--port", "8003"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8003/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   prometheus:
     image: prom/prometheus:v3.3.1
     volumes:
@@ -71,6 +94,32 @@ services:
       - "9090:9090"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/-/healthy"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mlflow:
+    build:
+      context: .
+    command:
+      [
+        "mlflow",
+        "server",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "5000",
+        "--backend-store-uri",
+        "/mlflow/mlruns",
+        "--default-artifact-root",
+        "/mlflow/mlruns/artifacts"
+      ]
+    ports:
+      - "${MLFLOW_HOST_PORT:-5001}:5000"
+    volumes:
+      - ./mlruns:/mlflow/mlruns
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/')"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -103,10 +152,18 @@ services:
       APP_CONFIG_PATH: /app/config/providers.real.yaml
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AGENT_API_TOKEN: ${AGENT_API_TOKEN:-agent-demo-token}
+      LLM_API_TOKEN: ${LLM_API_TOKEN:-llm-demo-token}
+      ADMIN_API_TOKEN: ${ADMIN_API_TOKEN:-admin-demo-token}
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      MLFLOW_EXPERIMENT_NAME: agent-platform
       PORT: "8000"
     command: ["uvicorn", "agent_platform.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
     ports:
       - "8005:8000"
+    depends_on:
+      mlflow:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live')"]
       interval: 10s
@@ -121,10 +178,18 @@ services:
       - .env.openrouter
     environment:
       APP_CONFIG_PATH: /app/config/providers.openrouter.yaml
+      AGENT_API_TOKEN: ${AGENT_API_TOKEN:-agent-demo-token}
+      LLM_API_TOKEN: ${LLM_API_TOKEN:-llm-demo-token}
+      ADMIN_API_TOKEN: ${ADMIN_API_TOKEN:-admin-demo-token}
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      MLFLOW_EXPERIMENT_NAME: agent-platform
       PORT: "8000"
     command: ["uvicorn", "agent_platform.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
     ports:
       - "8006:8000"
+    depends_on:
+      mlflow:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live')"]
       interval: 10s

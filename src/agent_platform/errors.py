@@ -20,3 +20,19 @@ class UpstreamRequestError(AgentPlatformError):
 class UpstreamStreamError(AgentPlatformError):
     """Raised when an upstream provider fails during streaming."""
 
+
+class AuthorizationError(AgentPlatformError):
+    """Raised when a caller is not authorized to access an endpoint."""
+
+    def __init__(self, message: str, *, reason: str, status_code: int = 401) -> None:
+        super().__init__(message)
+        self.reason = reason
+        self.status_code = status_code
+
+
+class GuardrailViolationError(AgentPlatformError):
+    """Raised when request guardrails reject an unsafe prompt."""
+
+    def __init__(self, message: str, *, categories: list[str]) -> None:
+        super().__init__(message)
+        self.categories = categories

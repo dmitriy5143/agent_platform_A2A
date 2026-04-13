@@ -1,0 +1,15 @@
+artifact_uri: file:///Users/dmitrijabovskij/Desktop/agent_platform/mlruns/712667020831236257/2a7fb670f122406e92f3fb66ef443685/artifacts
+end_time: 1776048668305
+entry_point_name: ''
+experiment_id: '712667020831236257'
+lifecycle_stage: active
+run_id: 2a7fb670f122406e92f3fb66ef443685
+run_name: llm-claude-3-haiku-20240307
+run_uuid: 2a7fb670f122406e92f3fb66ef443685
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1776048668296
+status: 3
+tags: []
+user_id: unknown

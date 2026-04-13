@@ -1,0 +1,15 @@
+artifact_uri: file:///Users/dmitrijabovskij/Desktop/agent_platform/mlruns/264175741539406842/42e63069bcbf4821ba3543fdda7fc8cb/artifacts
+end_time: 1776073309936
+entry_point_name: ''
+experiment_id: '264175741539406842'
+lifecycle_stage: active
+run_id: 42e63069bcbf4821ba3543fdda7fc8cb
+run_name: llm-gpt-4o-mini-latency
+run_uuid: 42e63069bcbf4821ba3543fdda7fc8cb
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1776073307875
+status: 3
+tags: []
+user_id: unknown

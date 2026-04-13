@@ -5,6 +5,23 @@ replica_groups:
   openrouter-group:
     strategy: round_robin
 
+security:
+  auth:
+    enabled: true
+    allow_unauthenticated_paths:
+      - /health/live
+      - /health/ready
+      - /metrics
+    agent_tokens:
+      - ${AGENT_API_TOKEN:-agent-demo-token}
+    llm_tokens:
+      - ${LLM_API_TOKEN:-llm-demo-token}
+    admin_tokens:
+      - ${ADMIN_API_TOKEN:-admin-demo-token}
+  guardrails:
+    enabled: true
+    max_scan_chars: 20000
+
 providers:
   - name: openrouter
     type: openai

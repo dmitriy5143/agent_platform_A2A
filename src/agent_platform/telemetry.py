@@ -45,6 +45,20 @@ class TelemetryPublisher:
             registry=self.registry,
             buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0),
         )
+        self.ttft = Histogram(
+            "gateway_ttft_seconds",
+            "Time to first token.",
+            ["model", "provider", "replica_group"],
+            registry=self.registry,
+            buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0),
+        )
+        self.tpot = Histogram(
+            "gateway_tpot_seconds",
+            "Time per output token.",
+            ["model", "provider", "replica_group"],
+            registry=self.registry,
+            buckets=(0.0005, 0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0),
+        )
         self.stream_duration = Histogram(
             "gateway_stream_duration_seconds",
             "Duration of stream relay from first byte to completion.",
@@ -62,6 +76,36 @@ class TelemetryPublisher:
             "gateway_provider_selected_total",
             "Provider selections by balancing strategy.",
             ["model", "provider", "replica_group", "strategy"],
+            registry=self.registry,
+        )
+        self.input_tokens_total = Counter(
+            "gateway_input_tokens_total",
+            "Total estimated or reported input tokens.",
+            ["model", "provider", "replica_group"],
+            registry=self.registry,
+        )
+        self.output_tokens_total = Counter(
+            "gateway_output_tokens_total",
+            "Total estimated or reported output tokens.",
+            ["model", "provider", "replica_group"],
+            registry=self.registry,
+        )
+        self.request_cost_total = Counter(
+            "gateway_request_cost_usd_total",
+            "Total estimated request cost in USD.",
+            ["model", "provider", "replica_group"],
+            registry=self.registry,
+        )
+        self.auth_failures_total = Counter(
+            "gateway_auth_failures_total",
+            "Authorization failures rejected by the gateway.",
+            ["path", "method", "reason"],
+            registry=self.registry,
+        )
+        self.guardrail_violations_total = Counter(
+            "gateway_guardrail_violations_total",
+            "Guardrail violations rejected by the gateway.",
+            ["category", "action"],
             registry=self.registry,
         )
         self.cpu_usage = Gauge(
@@ -123,6 +167,18 @@ class TelemetryPublisher:
             provider=provider,
             replica_group=replica_group,
         ).observe(seconds)
+        self.ttft.labels(
+            model=model,
+            provider=provider,
+            replica_group=replica_group,
+        ).observe(seconds)
+
+    def mark_tpot(self, model: str, provider: str, replica_group: str, seconds: float) -> None:
+        self.tpot.labels(
+            model=model,
+            provider=provider,
+            replica_group=replica_group,
+        ).observe(seconds)
 
     def mark_stream_duration(
         self,
@@ -151,6 +207,51 @@ class TelemetryPublisher:
             provider=provider,
             replica_group=replica_group,
             phase=phase,
+        ).inc()
+
+    def mark_token_usage(
+        self,
+        model: str,
+        provider: str,
+        replica_group: str,
+        input_tokens: int,
+        output_tokens: int,
+    ) -> None:
+        self.input_tokens_total.labels(
+            model=model,
+            provider=provider,
+            replica_group=replica_group,
+        ).inc(max(input_tokens, 0))
+        self.output_tokens_total.labels(
+            model=model,
+            provider=provider,
+            replica_group=replica_group,
+        ).inc(max(output_tokens, 0))
+
+    def mark_request_cost(
+        self,
+        model: str,
+        provider: str,
+        replica_group: str,
+        usd_cost: float,
+    ) -> None:
+        self.request_cost_total.labels(
+            model=model,
+            provider=provider,
+            replica_group=replica_group,
+        ).inc(max(usd_cost, 0.0))
+
+    def mark_auth_failure(self, path: str, method: str, reason: str) -> None:
+        self.auth_failures_total.labels(
+            path=path,
+            method=method,
+            reason=reason,
+        ).inc()
+
+    def mark_guardrail_violation(self, category: str, action: str = "block") -> None:
+        self.guardrail_violations_total.labels(
+            category=category,
+            action=action,
         ).inc()
 
     def render_latest(self) -> tuple[bytes, str]:

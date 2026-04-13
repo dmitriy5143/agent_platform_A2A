@@ -1,0 +1,15 @@
+artifact_uri: file:///Users/dmitrijabovskij/Desktop/agent_platform/mlruns/264175741539406842/2d1d74dec236472cb9cdec276072d9fd/artifacts
+end_time: 1776073071289
+entry_point_name: ''
+experiment_id: '264175741539406842'
+lifecycle_stage: active
+run_id: 2d1d74dec236472cb9cdec276072d9fd
+run_name: llm-gpt-4o-mini-health-aware
+run_uuid: 2d1d74dec236472cb9cdec276072d9fd
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1776073071278
+status: 3
+tags: []
+user_id: unknown
